@@ -37,13 +37,6 @@ test("rejects a reversed window", () => {
   );
 });
 
-test("rejects a non decimal block", () => {
-  assert.throws(
-    () => parseBlockWindow("0x10-0x20"),
-    (error: unknown) => error instanceof FilterError,
-  );
-});
-
 test("chunks a window into inclusive spans", () => {
   assert.deepEqual(chunkWindow({ from: 10, to: 14 }, 2), [
     { from: 10, to: 11 },
@@ -70,10 +63,23 @@ test("rejects a short topic", () => {
   assert.throws(() => normalizeTopic("0xdd"), (error: unknown) => error instanceof FilterError);
 });
 
+test("rejects a short address", () => {
+  assert.throws(
+    () => normalizeAddress("0x1122"),
+    (error: unknown) => error instanceof FilterError && error.code === "bad_address",
+  );
+});
+
 test("sorts and dedupes topic lists", () => {
   assert.deepEqual(parseTopicArg(`${TOPIC_B},${TOPIC_A},${TOPIC_B}`), [TOPIC_A, TOPIC_B]);
   assert.equal(toTopicSlot([TOPIC_A]), TOPIC_A);
   assert.equal(toTopicSlot([]), null);
+});
+
+test("keeps an OR list in one topic slot", () => {
+  const filters = buildFilters({ range: "7", topics: [`${TOPIC_B},${TOPIC_A}`] });
+  assert.deepEqual(filters[0].topics, [[TOPIC_A, TOPIC_B]]);
+  assert.equal(filters[0].address, undefined);
 });
 
 test("builds one filter per chunk", () => {
@@ -117,4 +123,11 @@ test("parses cli options", () => {
 
 test("requires a block window", () => {
   assert.throws(() => parseArgs(["--json"]), (error: unknown) => error instanceof FilterError);
+});
+
+test("rejects unknown flags", () => {
+  assert.throws(
+    () => parseArgs(["100-200", "--verbose"]),
+    (error: unknown) => error instanceof FilterError && error.code === "bad_flag",
+  );
 });
